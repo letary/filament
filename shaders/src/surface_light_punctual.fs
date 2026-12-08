@@ -228,11 +228,13 @@ void evaluatePunctualLights(const MaterialInputs material,
                 applyShadowStrength(visibility, material.shadowStrength);
 #endif
             }
+#if defined(LECODES_CONTACT_SHADOWS)   // lecodes 0070
             if (light.contactShadows && visibility > 0.0) {
                 if ((object_uniforms_flagsChannels & FILAMENT_OBJECT_CONTACT_SHADOWS_BIT) != 0) {
                     visibility *= 1.0 - screenSpaceContactShadow(light.l);
                 }
             }
+#endif
 #if defined(MATERIAL_CAN_SKIP_LIGHTING)
             if (visibility <= 0.0) {
                 continue;

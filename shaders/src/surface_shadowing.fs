@@ -499,6 +499,11 @@ float ShadowSample_DPCF(const bool DIRECTIONAL,
 // Screen-space Contact Shadows
 //------------------------------------------------------------------------------
 
+// lecodes 0070: compiled in only under LECODES_CONTACT_SHADOWS, which nothing defines. LeCodes never switches
+// contact shadows on (LightManager::ShadowOptions::screenSpaceContactShadows), and a Mali-G77 paid for the ray
+// march behind its never-taken runtime branch on every lit pixel of the shadow-receiver variant.
+#if defined(LECODES_CONTACT_SHADOWS)
+
 struct ScreenSpaceRay {
     highp vec3 ssRayStart;
     highp vec3 ssRayEnd;
@@ -572,6 +577,7 @@ float screenSpaceContactShadow(vec3 lightDirection) {
 //------------------------------------------------------------------------------
 // Shadow sampling dispatch
 //------------------------------------------------------------------------------
+#endif // LECODES_CONTACT_SHADOWS
 
 /**
  * Samples the light visibility at the specified position in light (shadow)

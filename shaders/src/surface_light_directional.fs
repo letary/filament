@@ -70,11 +70,13 @@ void evaluateDirectionalLight(const MaterialInputs material,
             visibility = 1.0 - ((1.0 - visibility) * saturate(p.x - z * z * p.y));
 #endif
         }
+#if defined(LECODES_CONTACT_SHADOWS)   // lecodes 0070
         if ((frameUniforms.directionalShadows & 0x2) != 0 && visibility > 0.0) {
             if ((object_uniforms_flagsChannels & FILAMENT_OBJECT_CONTACT_SHADOWS_BIT) != 0) {
                 ssContactShadowOcclusion = screenSpaceContactShadow(light.l);
             }
         }
+#endif
 
         visibility *= 1.0 - ssContactShadowOcclusion;
 
