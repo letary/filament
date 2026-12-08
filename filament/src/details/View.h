@@ -214,6 +214,9 @@ public:
     // ultimately decides to use the SRE variant
     bool hasShadowing() const noexcept { return mHasShadowing; }
 
+    // lecodes 0071: ultimately decides the shadow-single-cascade specialization constant
+    bool hasShadowSingleCascade() const noexcept { return mHasShadowSingleCascade; }
+
     bool needsDirectionalShadowMaps() const noexcept { return mHasShadowing && mHasDirectionalLighting; }
     bool needsPointShadowMaps() const noexcept { return mHasShadowing && mHasDynamicLighting; }
     bool needsShadowMap() const noexcept { return mNeedsShadowMap; }
@@ -695,6 +698,7 @@ private:
     mutable bool mHasDynamicLighting = false;
     mutable bool mHasExtraDirectionalLights = false;
     mutable bool mHasShadowing = false;
+    mutable bool mHasShadowSingleCascade = false;
     mutable bool mNeedsShadowMap = false;
 
     // State shared between Scene and driver callbacks.

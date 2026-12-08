@@ -1066,6 +1066,7 @@ void FRenderer::renderJob(DriverApi& driver, LinearAllocatorArena& arena, FView&
     specKey.setDynamicLighting(view.hasDynamicLighting());
     specKey.setExtraDirectionalLights(view.hasExtraDirectionalLights());
     specKey.setDirectionalLighting(view.hasDirectionalLighting());
+    specKey.setShadowSingleCascade(view.hasShadowSingleCascade());
     passBuilder.dynamicSpecConstKey(specKey);
 
     Variant variant;

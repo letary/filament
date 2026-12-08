@@ -130,6 +130,12 @@ bool isDoubleSided() {
  * Returns the cascade index for this fragment (between 0 and CONFIG_MAX_SHADOW_CASCADES - 1).
  */
 int getShadowCascade() {
+    // lecodes 0071: a one-cascade light selects nothing. A specialization constant and not a test of
+    // frameUniforms.cascades: a Mali-G77 paid for the selection and for the ShadowData read at a computed index
+    // behind a runtime branch all the same; with the constant the index folds to 0 where the program is built.
+    if (RUNTIME_CONFIG_SHADOW_SINGLE_CASCADE != 0) {
+        return 0;
+    }
     highp float z = mulMat4x4Float3(getViewFromWorldMatrix(), getWorldPosition()).z;
     ivec4 greaterZ = ivec4(greaterThan(frameUniforms.cascadeSplits, vec4(z)));
     int cascadeCount = frameUniforms.cascades & 0xF;

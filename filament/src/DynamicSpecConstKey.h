@@ -41,6 +41,7 @@ struct DynamicSpecConstKey {
     static constexpr type_t DYNAMIC_LIGHTING = 0x1;
     static constexpr type_t EXTRA_DIRECTIONAL_LIGHTS = 0x2;
     static constexpr type_t DIRECTIONAL_LIGHTING = 0x4;
+    static constexpr type_t SHADOW_SINGLE_CASCADE = 0x8;    // lecodes 0071
 
     constexpr bool operator==(DynamicSpecConstKey rhs) const noexcept {
         return key == rhs.key;
@@ -86,6 +87,15 @@ struct DynamicSpecConstKey {
         key = (key & ~DIRECTIONAL_LIGHTING) | (v ? DIRECTIONAL_LIGHTING : type_t(0));
     }
 
+    // lecodes 0071: the directional light's shadow has exactly one cascade
+    constexpr bool hasShadowSingleCascade() const noexcept {
+        return key & SHADOW_SINGLE_CASCADE;
+    }
+
+    constexpr void setShadowSingleCascade(bool v) noexcept {
+        key = (key & ~SHADOW_SINGLE_CASCADE) | (v ? SHADOW_SINGLE_CASCADE : type_t(0));
+    }
+
     static constexpr DynamicSpecConstKey filterUserVariant(
             DynamicSpecConstKey key, UserVariantFilterMask filterMask) noexcept {
         if (filterMask & uint32_t(UserVariantFilterBit::DYNAMIC_LIGHTING)) {
@@ -94,6 +104,7 @@ struct DynamicSpecConstKey {
         if (filterMask & uint32_t(UserVariantFilterBit::DIRECTIONAL_LIGHTING)) {
             key.setDirectionalLighting(false);
             key.setExtraDirectionalLights(false);
+            key.setShadowSingleCascade(false);
         }
         return key;
     }
@@ -116,6 +127,13 @@ struct DynamicSpecConstKey {
         return canSupportDirectionalLighting(variant, materialDomain, isLit);
     }
 
+    // lecodes 0071: only a program that samples the directional shadow map reads the constant
+    static constexpr bool canSupportShadowSingleCascade(Variant const variant,
+        MaterialDomain const materialDomain, bool const isLit) noexcept {
+        return canSupportDirectionalLighting(variant, materialDomain, isLit) &&
+               Variant::isShadowReceiverVariant(variant);
+    }
+
     static constexpr bool isValidProgramSpecKey(Variant const variant,
             DynamicSpecConstKey const specKey, MaterialDomain const materialDomain,
             bool const isLit) noexcept {
@@ -125,6 +143,9 @@ struct DynamicSpecConstKey {
                        (specKey.hasDirectionalLighting() &&
                                canSupportExtraDirectionalLights(
                                        variant, materialDomain, isLit))) &&
+               (!specKey.hasShadowSingleCascade() ||
+                       (specKey.hasDirectionalLighting() &&
+                               canSupportShadowSingleCascade(variant, materialDomain, isLit))) &&
                (!specKey.hasDirectionalLighting() ||
                        canSupportDirectionalLighting(variant, materialDomain, isLit));
     }
@@ -140,6 +161,10 @@ struct DynamicSpecConstKey {
         if (!specKey.hasDirectionalLighting() ||
                 !canSupportExtraDirectionalLights(variant, materialDomain, isLit)) {
             specKey.setExtraDirectionalLights(false);
+        }
+        if (!specKey.hasDirectionalLighting() ||
+                !canSupportShadowSingleCascade(variant, materialDomain, isLit)) {
+            specKey.setShadowSingleCascade(false);
         }
         return specKey;
     }

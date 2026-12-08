@@ -354,6 +354,7 @@ utils::io::sstream& CodeGenerator::generateCommonProlog(utils::io::sstream& out,
         out << "const bool RUNTIME_CONFIG_HAS_DYNAMIC_LIGHTING = false;\n";
         out << "const bool RUNTIME_CONFIG_HAS_EXTRA_DIRECTIONAL_LIGHTS = false;\n";
         out << "const bool RUNTIME_CONFIG_HAS_DIRECTIONAL_LIGHTING = false;\n";
+        out << "const int RUNTIME_CONFIG_SHADOW_SINGLE_CASCADE = 0;\n";   // lecodes 0071
     } else {
         bool const litVariants = material.isLit || material.hasShadowMultiplier;
         generateSpecializationConstant(out, "RUNTIME_CONFIG_HAS_DYNAMIC_LIGHTING",
@@ -368,6 +369,12 @@ utils::io::sstream& CodeGenerator::generateCommonProlog(utils::io::sstream& out,
                 CONFIG_MAX_RESERVED_SPEC_CONSTANTS + +DynamicSpecializationConstants::
                         RUNTIME_CONFIG_HAS_DIRECTIONAL_LIGHTING,
                 litVariants);
+        // lecodes 0071: 1 = the directional light's shadow has ONE cascade (getShadowCascade). An int on
+        // purpose: an engine without this constant sets the slot to the int 0, the cascaded path.
+        generateSpecializationConstant(out, "RUNTIME_CONFIG_SHADOW_SINGLE_CASCADE",
+                CONFIG_MAX_RESERVED_SPEC_CONSTANTS + +DynamicSpecializationConstants::
+                        RUNTIME_CONFIG_SHADOW_SINGLE_CASCADE,
+                0);
     }
 
     out << '\n';

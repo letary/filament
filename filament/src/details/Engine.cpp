@@ -1889,6 +1889,7 @@ FixedCapacityVector<DynamicSpecConstKey> FEngine::getMaterialCompileDynamicSpecC
     baseKey.setDynamicLighting(isMaterialLit && view->hasDynamicLighting());
     baseKey.setExtraDirectionalLights(isMaterialLit && view->hasExtraDirectionalLights());
     baseKey.setDirectionalLighting(isMaterialLit && view->hasDirectionalLighting());
+    baseKey.setShadowSingleCascade(isMaterialLit && view->hasShadowSingleCascade());
 
     keys.push_back(baseKey);
 

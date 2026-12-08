@@ -442,6 +442,7 @@ void FView::prepareShadowing(FEngine& engine, DriverApi& driver,
     FILAMENT_TRACING_CALL(FILAMENT_TRACING_CATEGORY_FILAMENT);
 
     mHasShadowing = false;
+    mHasShadowSingleCascade = false;
     mNeedsShadowMap = false;
     if (!mShadowingEnabled) {
         return;
@@ -460,6 +461,7 @@ void FView::prepareShadowing(FEngine& engine, DriverApi& driver,
         assert_invariant(shadowOptions.shadowCascades >= 1 &&
                 shadowOptions.shadowCascades <= CONFIG_MAX_SHADOW_CASCADES);
         builder.directionalShadowMap(entity, 0, &shadowOptions);
+        mHasShadowSingleCascade = shadowOptions.shadowCascades == 1;   // lecodes 0071
     }
 
     // Find all shadow-casting spotlights.

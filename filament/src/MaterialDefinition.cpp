@@ -583,6 +583,10 @@ void MaterialDefinition::processSpecializationConstants(FEngine& engine) {
     specializationConstants[CONFIG_MAX_RESERVED_SPEC_CONSTANTS +
             +DynamicSpecializationConstants::RUNTIME_CONFIG_HAS_EXTRA_DIRECTIONAL_LIGHTS] = false;
 
+    // lecodes 0071: the cascaded path, until a program's key says the light has one cascade
+    specializationConstants[CONFIG_MAX_RESERVED_SPEC_CONSTANTS +
+            +DynamicSpecializationConstants::RUNTIME_CONFIG_SHADOW_SINGLE_CASCADE] = 0;
+
     specializationConstants
             [CONFIG_MAX_RESERVED_SPEC_CONSTANTS +
                     +DynamicSpecializationConstants::RUNTIME_CONFIG_HAS_DIRECTIONAL_LIGHTING] =
@@ -903,6 +907,9 @@ Program MaterialDefinition::getProgramWithVariants(FEngine const& engine,
         constants[CONFIG_MAX_RESERVED_SPEC_CONSTANTS +
                   +DynamicSpecializationConstants::RUNTIME_CONFIG_HAS_DIRECTIONAL_LIGHTING] =
                 specialization.specKey.hasDirectionalLighting();
+        constants[CONFIG_MAX_RESERVED_SPEC_CONSTANTS +
+                  +DynamicSpecializationConstants::RUNTIME_CONFIG_SHADOW_SINGLE_CASCADE] =
+                int32_t(specialization.specKey.hasShadowSingleCascade() ? 1 : 0);
     }
     program.specializationConstants(std::move(constants));
 
