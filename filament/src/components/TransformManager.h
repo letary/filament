@@ -30,6 +30,9 @@
 
 #include <utility>
 #include <variant>
+#include <vector>
+
+#include <stdint.h>
 
 namespace filament {
 
@@ -127,6 +130,7 @@ public:
     }
 
     utils::Slice<const math::mat4f> getWorldTransforms() const noexcept {
+        settle();
         return mManager.slice<WORLD>();
     }
 
@@ -139,6 +143,7 @@ public:
     }
 
     const math::mat4f& getWorldTransform(Instance const ci) const noexcept {
+        settle();
         return mManager[ci].world;
     }
 
@@ -151,11 +156,20 @@ public:
     }
 
     math::mat4 getWorldTransformAccurate(Instance const ci) const noexcept {
+        settle();
         math::mat4f const& world = mManager[ci].world;
         math::float3 const worldTranslationLo = mManager[ci].worldTranslationLo;
         math::mat4 r(world);
         r[3].xyz += worldTranslationLo;
         return r;
+    }
+
+    // LeCodes: what an open transaction owes, computed before a world transform is read (the
+    // getters above call it; FScene::prepare does before its jobs read them from other threads).
+    void settle() const noexcept {
+        if (UTILS_UNLIKELY(mLocalTransformTransactionOpen && (mCommitAll || !mWritten.empty()))) {
+            const_cast<FTransformManager*>(this)->computePendingWorldTransforms(false);
+        }
     }
 
 private:
@@ -167,11 +181,14 @@ private:
     void removeNode(Instance i) noexcept;
     void updateNode(Instance i) noexcept;
     void updateNodeTransform(Instance i) noexcept;
+    void updateNodeTransformNow(Instance i) noexcept;
     void insertNode(Instance i, Instance p) noexcept;
     void swapNode(Instance i, Instance j) noexcept;
     void transformChildren(Sim& manager, Instance firstChild) noexcept;
 
     void computeAllWorldTransforms() noexcept;
+    void computeWrittenWorldTransforms() noexcept;
+    void computePendingWorldTransforms(bool reorder) noexcept;
 
     static void computeWorldTransform(math::mat4f& outWorld, math::float3& inoutWorldTranslationLo,
             math::mat4f const& pt, math::mat4f const& local,
@@ -238,6 +255,12 @@ private:
 
     Sim mManager;
     bool mLocalTransformTransactionOpen = false;
+    // LeCodes: the nodes written in the open transaction (by entity), whether the commit must
+    // compute every world transform anyway, and the commit's scratch.
+    bool mCommitAll = false;
+    std::vector<utils::Entity> mWritten;
+    std::vector<uint8_t> mWrittenMarks;
+    std::vector<Instance> mWrittenNodes;
     bool mAccurateTranslations = false;
 };
 

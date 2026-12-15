@@ -243,6 +243,10 @@ void FScene::prepare(JobSystem& js,
         lightData.resize(lightInstances.size() + DIRECTIONAL_LIGHTS_COUNT);
     }
 
+    // LeCodes: a transform transaction left open across the frame settles here, on this thread:
+    // the jobs below read world transforms from theirs.
+    tcm.settle();
+
     /*
      * Fill the SoA with the JobSystem
      */

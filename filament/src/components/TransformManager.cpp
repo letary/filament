@@ -23,6 +23,8 @@
 
 #include <math/mat4.h>
 
+#include <algorithm>
+
 
 using namespace utils;
 using namespace filament::math;
@@ -45,6 +47,8 @@ void FTransformManager::setAccurateTranslationsEnabled(bool const enable) noexce
         if (enable && !mLocalTransformTransactionOpen) {
             computeAllWorldTransforms();
         }
+        // LeCodes: in a transaction, the commit does it (no list of written nodes covers this)
+        mCommitAll = mCommitAll || (enable && mLocalTransformTransactionOpen);
     }
 }
 
@@ -189,8 +193,22 @@ void FTransformManager::setTransform(Instance const ci, const mat4& model) noexc
 
 void FTransformManager::updateNodeTransform(Instance const i) noexcept {
     if (UTILS_UNLIKELY(mLocalTransformTransactionOpen)) {
+        // LeCodes: the commit recomputes what was written, not every component. A node is noted
+        // by its entity: an instance moves when another component is destroyed. A list that
+        // outgrew the components holds repeats of little use: the commit then walks them all.
+        if (i && !mCommitAll) {
+            if (mWritten.size() < mManager.getComponentCount()) {
+                mWritten.push_back(mManager.getEntity(i));
+            } else {
+                mCommitAll = true;
+            }
+        }
         return;
     }
+    updateNodeTransformNow(i);
+}
+
+void FTransformManager::updateNodeTransformNow(Instance const i) noexcept {
 
     validateNode(i);
     auto& manager = mManager;
@@ -221,7 +239,93 @@ void FTransformManager::openLocalTransformTransaction() noexcept {
 void FTransformManager::commitLocalTransformTransaction() noexcept {
     if (mLocalTransformTransactionOpen) {
         mLocalTransformTransactionOpen = false;
+        computePendingWorldTransforms(true);
+    }
+}
+
+// LeCodes: the world transforms a transaction owes: those of the written nodes and of what hangs
+// under them, each once. Nothing written: nothing done. A commit runs it, and so does a read of a
+// world transform while the transaction is open (`settle`): a transaction then never shows a stale
+// world transform, and one left open for a whole frame costs what was written in it.
+//
+// `reorder`: a commit may take upstream's linear pass over every component when a large share was
+// written (cheaper than the subtrees then); that pass moves components so that parents come first,
+// which changes instances, as a commit always could. A read must not: its caller holds instances
+// and references, so it only ever follows the hierarchy's links.
+void FTransformManager::computePendingWorldTransforms(bool const reorder) noexcept {
+    auto& manager = mManager;
+    const bool all = mCommitAll;
+    if (!all && mWritten.empty()) {
+        return;
+    }
+    if (reorder && (all || mWritten.size() * 2 >= manager.getComponentCount())) {
+        // the pass writes no node through updateNodeTransform: nothing is noted meanwhile
+        mWritten.clear();
+        mCommitAll = false;
         computeAllWorldTransforms();
+        return;
+    }
+    if (all) {
+        // every root's subtree, by the links
+        mCommitAll = false;
+        mWritten.clear();
+        for (Instance i = manager.begin(), e = manager.end(); i != e; ++i) {
+            Instance const parent = manager[i].parent;
+            if (!parent) {
+                updateNodeTransformNow(i);
+            }
+        }
+        return;
+    }
+    computeWrittenWorldTransforms();
+    mWritten.clear();
+}
+
+// LeCodes: a written node whose ancestor was written too is left to that ancestor's subtree, so a
+// chain written link by link (a skeleton) is computed once, parents first, whatever the order of
+// the writes.
+void FTransformManager::computeWrittenWorldTransforms() noexcept {
+    auto& manager = mManager;
+    auto& nodes = mWrittenNodes;
+    nodes.clear();
+    // A few writes (a read right after one, the common case): no table over the components.
+    constexpr size_t FEW = 16;
+    if (mWritten.size() <= FEW) {
+        for (Entity const e : mWritten) {
+            Instance const i = manager.getInstance(e);   // 0: destroyed since
+            if (i && std::find(nodes.begin(), nodes.end(), i) == nodes.end()) {
+                nodes.push_back(i);
+            }
+        }
+        for (Instance const i : nodes) {
+            bool covered = false;
+            for (Instance p = manager[i].parent; p && !covered; p = manager[p].parent) {
+                covered = std::find(nodes.begin(), nodes.end(), p) != nodes.end();
+            }
+            if (!covered) {
+                updateNodeTransformNow(i);
+            }
+        }
+        return;
+    }
+    auto& marks = mWrittenMarks;
+    // an instance is in 1 ..= getComponentCount()
+    marks.assign(manager.getComponentCount() + 1, 0);
+    for (Entity const e : mWritten) {
+        Instance const i = manager.getInstance(e);
+        if (i && !marks[i.asValue()]) {
+            marks[i.asValue()] = 1;
+            nodes.push_back(i);
+        }
+    }
+    for (Instance const i : nodes) {
+        bool covered = false;
+        for (Instance p = manager[i].parent; p && !covered; p = manager[p].parent) {
+            covered = marks[p.asValue()] != 0;
+        }
+        if (!covered) {
+            updateNodeTransformNow(i);
+        }
     }
 }
 
