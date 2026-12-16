@@ -96,6 +96,9 @@ VkSemaphore sFrameTimelineSem = VK_NULL_HANDLE;
 uint64_t sFrameTimelineCount = 0;                  // frames committed so far
 bool sFrameTimelineCommitted = false;              // a commit() since the last endFrame()
 std::atomic<bool> sFrameTimelineEnabled{false};
+// creator-gl patch 0073: told, on the driver thread, that a committed frame is submitted, its relay included.
+void (*sFrameSubmittedHook)(uint64_t frame, void* user) = nullptr;
+void* sFrameSubmittedUser = nullptr;
 } // namespace
 
 uint64_t filament::backend::fvkqueue::frameSignalAcquire(uint64_t* value) noexcept {
@@ -216,6 +219,11 @@ extern "C" uint64_t filament_vk_frameSignalSubmitted() {
 // The semaphore as uint64 (0 = unavailable: no engine yet, or no timelineSemaphore). Created on first
 // call, which also brings patch 0010's submission timeline up (the relay waits on it); destroyed with
 // the driver. Its first signal is the next committed frame's number, whatever frames came before.
+// creator-gl patch 0073: set before the first frame.
+extern "C" void filament_vk_setFrameSubmittedHook(void (*hook)(uint64_t frame, void* user), void* user) {
+    sFrameSubmittedUser = user;
+    sFrameSubmittedHook = hook;
+}
 extern "C" uint64_t filament_vk_frameTimelineSemaphore() {
     if (filament_vk_frameSignalSemaphore() == 0) return 0;
     std::lock_guard<std::mutex> const lock(sFrameSignalMutex);
@@ -814,6 +822,7 @@ void VulkanDriver::endFrame(uint32_t frameId) {
                 }
             }
         }
+        if (sFrameSubmittedHook) sFrameSubmittedHook(frame, sFrameSubmittedUser);   // patch 0073
     }
 }
 
