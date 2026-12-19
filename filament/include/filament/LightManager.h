@@ -275,6 +275,15 @@ public:
          */
         float shadowNearHint = 1.0f;
 
+        /** LECODES 0074: a SPOT or POINT light's shadow near plane, metres from the light. Upstream hardcodes 1 cm,
+         * and a punctual shadow map is a 16-bit perspective depth from there to the light's falloff: at 20 m from a
+         * lamp of 48 m reach that leaves a depth step of ~0.2-0.6 m, so a foot and the ground under it read as one
+         * depth and the shadow starts a step away from the feet that cast it. Set it to the distance of the nearest
+         * thing that should cast (a lamp head's own fixture is usually closer). Clamped to [0.01, half the falloff].
+         * Ignored by directional lights.
+         */
+        float punctualNear = 0.01f;
+
         /** Optimize the quality of shadows in front of this distance from the camera. Shadows
          * will be rendered behind this distance, but the quality may not be optimal.
          * This value is always positive. Use std::numerical_limits<float>::infinity() to

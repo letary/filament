@@ -366,9 +366,10 @@ ShadowMap::ShaderParameters ShadowMap::updateSpot(FEngine& engine,
         return {};
     }
 
-    // FIXME: we need a configuration for minimum near plane (for now hardcoded to 1cm)
-    float const nearPlane = std::max(0.01f, -sceneInfo.lsCastersNearFar[0]);
+    // LECODES 0074: the near plane is the light's own (ShadowOptions::punctualNear, default upstream's 1 cm)
     float const farPlane  = std::min(radius, -sceneInfo.lsCastersNearFar[1]);
+    float const nearPlane = std::max(-sceneInfo.lsCastersNearFar[0],
+            std::clamp(params.options.punctualNear, 0.01f, std::max(0.01f, farPlane * 0.5f)));
 
     auto outerConeAngle = lcm.getSpotLightOuterCone(li);
     return updatePunctual(Mv, outerConeAngle, nearPlane, farPlane, shadowMapInfo, params);
@@ -399,7 +400,9 @@ ShadowMap::ShaderParameters ShadowMap::updatePoint(FEngine& engine,
     auto const li         = lcm.getInstance(entity);
     FLightManager::ShadowParams const& params = lcm.getShadowParams(li);
     const mat4f Mv = getPointLightViewMatrix(TextureCubemapFace(face), position);
-    return updatePunctual(Mv, 45.0f * f::DEG_TO_RAD, 0.01f, radius, shadowMapInfo, params);
+    // LECODES 0074: the near plane is the light's own (ShadowOptions::punctualNear, default upstream's 1 cm)
+    float const nearPlane = std::clamp(params.options.punctualNear, 0.01f, std::max(0.01f, radius * 0.5f));
+    return updatePunctual(Mv, 45.0f * f::DEG_TO_RAD, nearPlane, radius, shadowMapInfo, params);
 }
 
 ShadowMap::DirectionalShadowBounds ShadowMap::computeDirectionalShadowBounds(
